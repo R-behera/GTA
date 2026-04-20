@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GTA-2 Benchmark Explorer</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --teal: #0d9488;
+      --teal-light: #14b8a6;
+      --coral: #f97316;
+      --coral-light: #fb923c;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --surface-3: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+    }
+    body {
+      background: var(--surface);
+      color: var(--text-primary);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    .navbar-brand {
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .navbar {
+      background: var(--surface-2) !important;
+      border-bottom: 1px solid var(--surface-3);
+    }
+    .nav-pills .nav-link {
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .nav-pills .nav-link.active {
+      background: var(--teal);
+      color: white;
+    }
+    .nav-pills .nav-link:hover:not(.active) {
+      background: var(--surface-3);
+      color: var(--text-primary);
+    }
+    .stat-card {
+      background: var(--surface-2);
+      border: 1px solid var(--surface-3);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      transition: transform 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card .number {
+      font-size: 2.5rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--teal-light), var(--coral));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stat-card .label {
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+    .card-panel {
+      background: var(--surface-2);
+      border: 1px solid var(--surface-3);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .card-panel h5 {
+      color: var(--teal-light);
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    table.leaderboard {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.88rem;
+    }
+    table.leaderboard thead th {
+      background: var(--surface-3);
+      color: var(--teal-light);
+      padding: 10px 12px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      white-space: nowrap;
+    }
+    table.leaderboard thead th:first-child { border-radius: 8px 0 0 0; text-align: left; }
+    table.leaderboard thead th:last-child { border-radius: 0 8px 0 0; }
+    table.leaderboard thead th:hover { background: #475569; }
+    table.leaderboard thead th.sorted-asc::after { content: " \u25B2"; font-size: 0.7em; }
+    table.leaderboard thead th.sorted-desc::after { content: " \u25BC"; font-size: 0.7em; }
+    table.leaderboard tbody td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--surface-3);
+      text-align: center;
+    }
+    table.leaderboard tbody td:first-child { text-align: left; font-weight: 500; }
+    table.leaderboard tbody tr:hover { background: rgba(13, 148, 136, 0.1); }
+    table.leaderboard tbody tr:first-child td { font-weight: 600; }
+    .badge-closed { background: var(--coral); color: white; font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; }
+    .badge-open { background: var(--teal); color: white; font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; }
+    .rank-medal { font-size: 1.1rem; margin-right: 4px; }
+    .highlight-best { color: var(--coral); font-weight: 700; }
+    .table-scroll { max-height: 500px; overflow-y: auto; border-radius: 8px; }
+    .tag-chip {
+      display: inline-block;
+      background: var(--surface-3);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 0.8rem;
+      margin: 2px;
+    }
+    .finding-card {
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.15), rgba(249, 115, 22, 0.08));
+      border: 1px solid var(--teal);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .finding-card h6 { color: var(--coral-light); font-weight: 600; }
+    .section-divider {
+      border: none;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--surface-3), transparent);
+      margin: 32px 0;
+    }
+    .hero-section {
+      padding: 48px 0 32px;
+      text-align: center;
+    }
+    .hero-section h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .hero-section h1 span.gta { color: var(--teal-light); }
+    .hero-section h1 span.two { color: var(--coral); }
+    .hero-section p { color: var(--text-secondary); max-width: 700px; margin: 0 auto; }
+    .plotly-graph-div { border-radius: 8px; }
+    footer {
+      border-top: 1px solid var(--surface-3);
+      padding: 24px 0;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      text-align: center;
+      margin-top: 48px;
+    }
+    footer a { color: var(--teal-light); }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg sticky-top">
+    <div class="container">
+      <span class="navbar-brand">
+        <span style="color:var(--teal-light)">GTA-2</span>
+        <span style="color:var(--text-secondary); font-weight:400"> Benchmark Explorer</span>
+      </span>
+      <div class="d-flex gap-2">
+        <a href="https://arxiv.org/abs/2604.15715" class="btn btn-sm btn-outline-secondary" target="_blank">Paper</a>
+        <a href="https://github.com/open-compass/GTA" class="btn btn-sm btn-outline-secondary" target="_blank">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <!-- Hero -->
+    <div class="hero-section">
+      <h1><span class="gta">GTA</span><span class="two">-2</span> Benchmark Explorer</h1>
+      <p>Interactive exploration of the GTA-2 benchmark results: from atomic tool-use precision to open-ended workflow completion. Data from the paper by Wang et al., 2026.</p>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="number">361</div>
+          <div class="label">Total Tasks</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="number">37</div>
+          <div class="label">Tools</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="number">14.39%</div>
+          <div class="label">Top Workflow SR</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-card">
+          <div class="number">46.59%</div>
+          <div class="label">Top Atomic Acc</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <ul class="nav nav-pills justify-content-center mb-4" id="mainTabs" role="tablist">
+      <li class="nav-item"><a class="nav-link active" data-bs-toggle="pill" href="#overview">Overview</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#atomic">GTA-Atomic</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#workflow">GTA-Workflow</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#frameworks">Agent Frameworks</a></li>
+    </ul>
+
+    <!-- Tab Content -->
+    <div class="tab-content">
+
+      <!-- === OVERVIEW TAB === -->
+      <div class="tab-pane fade show active" id="overview">
+        <div class="row g-4">
+          <!-- Key Findings -->
+          <div class="col-lg-6">
+            <div class="card-panel">
+              <h5>Key Findings</h5>
+              <div class="finding-card">
+                <h6>The Capability Cliff</h6>
+                <p class="mb-0" style="font-size:0.9rem">While frontier models already struggle on atomic tasks (best: 46.59%), they largely fail on workflows. The top model achieves only <strong>14.39%</strong> Root SR on GTA-Workflow, revealing a dramatic drop from tool selection to end-to-end task completion.</p>
+              </div>
+              <div class="finding-card">
+                <h6>Framework Matters More Than Model</h6>
+                <p class="mb-0" style="font-size:0.9rem">Advanced agent frameworks like Manus and OpenClaw boost workflow completion from <strong>0% to 53.3%</strong> Root SR. The execution harness design is as important as the underlying model capability.</p>
+              </div>
+              <div class="finding-card">
+                <h6>Open vs Closed Source Gap</h6>
+                <p class="mb-0" style="font-size:0.9rem">Closed-source models dominate on atomic tasks, but open-source models like Qwen3-235B and Llama-4-Scout are competitive on workflows, achieving 10.61% Root SR vs the best 14.39%.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Benchmark Comparison -->
+          <div class="col-lg-6">
+            <div class="card-panel">
+              <h5>Benchmark Comparison</h5>
+              <div id="compareChart" style="height:300px"></div>
+            </div>
+            <div class="card-panel">
+              <h5>Task Categories (GTA-Workflow)</h5>
+              <div id="categoryChart" style="height:260px"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Atomic vs Workflow top models -->
+        <div class="card-panel mt-3">
+          <h5>Capability Cliff: Atomic vs Workflow Performance</h5>
+          <div id="cliffChart" style="height:380px"></div>
+        </div>
+      </div>
+
+      <!-- === ATOMIC TAB === -->
+      <div class="tab-pane fade" id="atomic">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <div class="card-panel">
+              <h5>GTA-Atomic Leaderboard
+                <span style="font-size:0.75rem; color:var(--text-secondary); font-weight:400; margin-left:8px">229 tasks | click headers to sort</span>
+              </h5>
+              <div class="table-scroll">
+                <table class="leaderboard" id="atomicTable">
+                  <thead>
+                    <tr>
+                      <th data-col="model">Model</th>
+                      <th data-col="InstAcc">InstAcc</th>
+                      <th data-col="ToolAcc">ToolAcc</th>
+                      <th data-col="ArgAcc">ArgAcc</th>
+                      <th data-col="SummAcc">SummAcc</th>
+                      <th data-col="AnsAcc" class="sorted-desc">AnsAcc</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="card-panel">
+              <h5>Answer Accuracy Comparison</h5>
+              <div id="atomicBarChart" style="height:450px"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card-panel mt-3">
+          <h5>Tool Selection F1 by Category</h5>
+          <div id="atomicRadar" style="height:400px"></div>
+        </div>
+      </div>
+
+      <!-- === WORKFLOW TAB === -->
+      <div class="tab-pane fade" id="workflow">
+        <div class="row g-4">
+          <div class="col-lg-8">
+            <div class="card-panel">
+              <h5>GTA-Workflow Leaderboard
+                <span style="font-size:0.75rem; color:var(--text-secondary); font-weight:400; margin-left:8px">132 tasks | click headers to sort</span>
+              </h5>
+              <div class="table-scroll">
+                <table class="leaderboard" id="workflowTable">
+                  <thead>
+                    <tr>
+                      <th data-col="model">Model</th>
+                      <th data-col="Tool_SR">Tool SR</th>
+                      <th data-col="P_SR">P-SR</th>
+                      <th data-col="O_SR">O-SR</th>
+                      <th data-col="L_SR">L-SR</th>
+                      <th data-col="C_SR">C-SR</th>
+                      <th data-col="Root_Score">Root Score</th>
+                      <th data-col="Leaf_SR">Leaf SR</th>
+                      <th data-col="Root_SR" class="sorted-desc">Root SR</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4">
+            <div class="card-panel">
+              <h5>Root SR Ranking</h5>
+              <div id="workflowBarChart" style="height:450px"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card-panel mt-3">
+          <h5>Category-wise Success Rate (Top Models)</h5>
+          <div id="workflowRadar" style="height:400px"></div>
+        </div>
+      </div>
+
+      <!-- === FRAMEWORKS TAB === -->
+      <div class="tab-pane fade" id="frameworks">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <div class="card-panel">
+              <h5>Agent Framework Comparison (30-task subset)</h5>
+              <div class="table-scroll">
+                <table class="leaderboard" id="frameworkTable">
+                  <thead>
+                    <tr>
+                      <th>Harness</th>
+                      <th>Root Score</th>
+                      <th>Leaf SR</th>
+                      <th>Root SR</th>
+                      <th>Time (min)</th>
+                      <th>Cost ($)</th>
+                      <th>Score/Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="mt-3">
+                <div class="finding-card">
+                  <h6>Harness Design is a Game-Changer</h6>
+                  <p class="mb-0" style="font-size:0.9rem">Using the same Claude-Sonnet-4.5 model, switching from Lagent (0% Root SR) to OpenClaw (50% Root SR) produces a dramatic improvement. Agent execution frameworks matter enormously for workflow completion.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="card-panel">
+              <h5>Performance vs Cost</h5>
+              <div id="frameworkScatter" style="height:350px"></div>
+            </div>
+            <div class="card-panel">
+              <h5>Completion Rate Comparison</h5>
+              <div id="frameworkBar" style="height:280px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="container">
+      Data source: <a href="https://arxiv.org/abs/2604.15715" target="_blank">GTA-2 (arXiv:2604.15715)</a> by Wang et al., 2026.
+      Dashboard built as a community contribution. Not affiliated with the original authors.
+    </div>
+  </footer>
+
+  <script>
+    // ---- Data ----
+    const atomicData = {{ atomic | safe }};
+    const workflowData = {{ workflow | safe }};
+    const frameworkData = {{ frameworks | safe }};
+    const statsData = {{ stats | safe }};
+    const categoryData = {{ categories | safe }};
+
+    const TEAL = '#14b8a6';
+    const CORAL = '#f97316';
+    const SLATE = '#64748b';
+    const plotLayout = {
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      font: { color: '#94a3b8', family: 'Segoe UI, system-ui, sans-serif', size: 12 },
+      margin: { t: 30, b: 40, l: 50, r: 20 },
+      xaxis: { gridcolor: '#334155', zerolinecolor: '#334155' },
+      yaxis: { gridcolor: '#334155', zerolinecolor: '#334155' },
+    };
+    const plotConfig = { displayModeBar: false, responsive: true };
+
+    // ---- Sortable Table Helper ----
+    function buildSortableTable(tableId, data, columns, defaultSort, defaultDir) {
+      const table = document.getElementById(tableId);
+      const tbody = table.querySelector('tbody');
+      let sortCol = defaultSort;
+      let sortDir = defaultDir || 'desc';
+
+      function render() {
+        const sorted = [...data].sort((a, b) => {
+          const va = a[sortCol], vb = b[sortCol];
+          if (typeof va === 'string') return sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+          return sortDir === 'asc' ? va - vb : vb - va;
+        });
+
+        // Find best values per column
+        const bests = {};
+        columns.forEach(c => {
+          if (c.key !== 'model' && c.key !== 'type') {
+            bests[c.key] = Math.max(...data.map(d => d[c.key]));
+          }
+        });
+
+        const medals = ['&#x1F947;', '&#x1F948;', '&#x1F949;'];
+        tbody.innerHTML = sorted.map((row, i) => {
+          const cells = columns.map(c => {
+            if (c.key === 'model') {
+              const medal = i < 3 ? `<span class="rank-medal">${medals[i]}</span>` : `<span style="display:inline-block;width:24px">${i+1}.</span>`;
+              const badge = row.type === 'closed'
+                ? '<span class="badge-closed">API</span>'
+                : '<span class="badge-open">Open</span>';
+              return `<td>${medal} ${row.model} ${badge}</td>`;
+            }
+            const val = row[c.key];
+            const best = val === bests[c.key] ? ' highlight-best' : '';
+            return `<td class="${best}">${val.toFixed(2)}</td>`;
+          }).join('');
+          return `<tr>${cells}</tr>`;
+        }).join('');
+      }
+
+      // Header click sorting
+      table.querySelectorAll('thead th').forEach(th => {
+        th.addEventListener('click', () => {
+          const col = th.dataset.col;
+          if (!col) return;
+          if (sortCol === col) { sortDir = sortDir === 'asc' ? 'desc' : 'asc'; }
+          else { sortCol = col; sortDir = col === 'model' ? 'asc' : 'desc'; }
+          table.querySelectorAll('thead th').forEach(h => h.classList.remove('sorted-asc', 'sorted-desc'));
+          th.classList.add(sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+          render();
+        });
+      });
+
+      render();
+    }
+
+    // ---- OVERVIEW TAB ----
+    // Benchmark comparison bar chart
+    (function() {
+      const trace = {
+        x: ['Total Tasks', 'Tools', 'Total Steps/Subtasks'],
+        y: [229, 14, 728],
+        name: 'GTA-Atomic',
+        type: 'bar',
+        marker: { color: TEAL, cornerradius: 4 },
+      };
+      const trace2 = {
+        x: ['Total Tasks', 'Tools', 'Total Steps/Subtasks'],
+        y: [132, 37, 1156],
+        name: 'GTA-Workflow',
+        type: 'bar',
+        marker: { color: CORAL, cornerradius: 4 },
+      };
+      Plotly.newPlot('compareChart', [trace, trace2], {
+        ...plotLayout,
+        barmode: 'group',
+        legend: { x: 0.6, y: 0.95, font: { size: 11 } },
+        margin: { t: 20, b: 50, l: 50, r: 20 },
+      }, plotConfig);
+    })();
+
+    // Category chart
+    (function() {
+      const cats = categoryData;
+      Plotly.newPlot('categoryChart', [{
+        labels: cats.map(c => c.category),
+        values: cats.map(c => c.count),
+        type: 'pie',
+        hole: 0.45,
+        marker: { colors: ['#14b8a6', '#f97316', '#8b5cf6', '#ec4899', '#06b6d4', '#eab308'] },
+        textinfo: 'label+value',
+        textfont: { size: 11 },
+      }], {
+        ...plotLayout,
+        margin: { t: 10, b: 10, l: 10, r: 10 },
+        showlegend: false,
+      }, plotConfig);
+    })();
+
+    // Capability cliff chart
+    (function() {
+      // Models present in both benchmarks (by family/name mapping)
+      const cliffModels = [
+        { name: 'Frontier Closed\n(GPT-4o / GPT-5)', atomic: 41.52, workflow: 11.36 },
+        { name: 'Claude\n(Opus / Sonnet-4.5)', atomic: 23.44, workflow: 9.09 },
+        { name: 'Llama 70B+\n(3-70B / 4-Scout)', atomic: 8.32, workflow: 10.61 },
+        { name: 'Qwen 72B+\n(1.5-72B / 3-235B)', atomic: 13.32, workflow: 10.61 },
+        { name: 'Small Open\n(8B class)', atomic: 3.10, workflow: 0.00 },
+      ];
+      Plotly.newPlot('cliffChart', [
+        {
+          x: cliffModels.map(m => m.name),
+          y: cliffModels.map(m => m.atomic),
+          name: 'GTA-Atomic (AnsAcc %)',
+          type: 'bar',
+          marker: { color: TEAL, cornerradius: 4 },
+        },
+        {
+          x: cliffModels.map(m => m.name),
+          y: cliffModels.map(m => m.workflow),
+          name: 'GTA-Workflow (Root SR %)',
+          type: 'bar',
+          marker: { color: CORAL, cornerradius: 4 },
+        },
+      ], {
+        ...plotLayout,
+        barmode: 'group',
+        legend: { x: 0.55, y: 0.95 },
+        yaxis: { ...plotLayout.yaxis, title: 'Success Rate (%)' },
+        margin: { t: 20, b: 80, l: 60, r: 20 },
+      }, plotConfig);
+    })();
+
+    // ---- ATOMIC TAB ----
+    const atomicCols = [
+      { key: 'model' }, { key: 'InstAcc' }, { key: 'ToolAcc' },
+      { key: 'ArgAcc' }, { key: 'SummAcc' }, { key: 'AnsAcc' },
+    ];
+    buildSortableTable('atomicTable', atomicData, atomicCols, 'AnsAcc', 'desc');
+
+    // Atomic bar chart
+    (function() {
+      const sorted = [...atomicData].sort((a, b) => b.AnsAcc - a.AnsAcc);
+      Plotly.newPlot('atomicBarChart', [{
+        y: sorted.map(d => d.model),
+        x: sorted.map(d => d.AnsAcc),
+        type: 'bar',
+        orientation: 'h',
+        marker: { color: sorted.map(d => d.type === 'closed' ? CORAL : TEAL), cornerradius: 3 },
+        text: sorted.map(d => d.AnsAcc.toFixed(1)),
+        textposition: 'outside',
+        textfont: { size: 10 },
+      }], {
+        ...plotLayout,
+        margin: { t: 10, b: 30, l: 140, r: 50 },
+        xaxis: { ...plotLayout.xaxis, title: 'AnsAcc (%)' },
+        yaxis: { ...plotLayout.yaxis, autorange: 'reversed' },
+      }, plotConfig);
+    })();
+
+    // Atomic radar chart (top 5 models)
+    (function() {
+      const top5 = [...atomicData].sort((a, b) => b.AnsAcc - a.AnsAcc).slice(0, 5);
+      const cats = ['P_F1', 'O_F1', 'L_F1', 'C_F1'];
+      const catLabels = ['Perception', 'Operation', 'Logic', 'Creativity'];
+      const colors = ['#14b8a6', '#f97316', '#8b5cf6', '#ec4899', '#06b6d4'];
+      const traces = top5.map((m, i) => ({
+        type: 'scatterpolar',
+        r: [...cats.map(c => m[c]), m[cats[0]]],
+        theta: [...catLabels, catLabels[0]],
+        name: m.model,
+        line: { color: colors[i], width: 2 },
+        fill: 'toself',
+        fillcolor: colors[i] + '15',
+      }));
+      Plotly.newPlot('atomicRadar', traces, {
+        ...plotLayout,
+        polar: {
+          bgcolor: 'rgba(0,0,0,0)',
+          radialaxis: { gridcolor: '#334155', linecolor: '#334155', tickfont: { size: 10 } },
+          angularaxis: { gridcolor: '#334155', linecolor: '#334155' },
+        },
+        legend: { font: { size: 10 }, x: 0.85, y: 0.95 },
+        margin: { t: 40, b: 40, l: 60, r: 60 },
+      }, plotConfig);
+    })();
+
+    // ---- WORKFLOW TAB ----
+    const workflowCols = [
+      { key: 'model' }, { key: 'Tool_SR' }, { key: 'P_SR' },
+      { key: 'O_SR' }, { key: 'L_SR' }, { key: 'C_SR' },
+      { key: 'Root_Score' }, { key: 'Leaf_SR' }, { key: 'Root_SR' },
+    ];
+    buildSortableTable('workflowTable', workflowData, workflowCols, 'Root_SR', 'desc');
+
+    // Workflow bar chart
+    (function() {
+      const sorted = [...workflowData].sort((a, b) => b.Root_SR - a.Root_SR);
+      Plotly.newPlot('workflowBarChart', [{
+        y: sorted.map(d => d.model),
+        x: sorted.map(d => d.Root_SR),
+        type: 'bar',
+        orientation: 'h',
+        marker: { color: sorted.map(d => d.type === 'closed' ? CORAL : TEAL), cornerradius: 3 },
+        text: sorted.map(d => d.Root_SR.toFixed(1) + '%'),
+        textposition: 'outside',
+        textfont: { size: 10 },
+      }], {
+        ...plotLayout,
+        margin: { t: 10, b: 30, l: 140, r: 50 },
+        xaxis: { ...plotLayout.xaxis, title: 'Root SR (%)' },
+        yaxis: { ...plotLayout.yaxis, autorange: 'reversed' },
+      }, plotConfig);
+    })();
+
+    // Workflow radar chart (top 5)
+    (function() {
+      const top5 = [...workflowData].sort((a, b) => b.Root_SR - a.Root_SR).slice(0, 5);
+      const cats = ['P_SR', 'O_SR', 'L_SR', 'C_SR'];
+      const catLabels = ['Perception', 'Operation', 'Logic', 'Creativity'];
+      const colors = ['#14b8a6', '#f97316', '#8b5cf6', '#ec4899', '#06b6d4'];
+      const traces = top5.map((m, i) => ({
+        type: 'scatterpolar',
+        r: [...cats.map(c => m[c]), m[cats[0]]],
+        theta: [...catLabels, catLabels[0]],
+        name: m.model,
+        line: { color: colors[i], width: 2 },
+        fill: 'toself',
+        fillcolor: colors[i] + '15',
+      }));
+      Plotly.newPlot('workflowRadar', traces, {
+        ...plotLayout,
+        polar: {
+          bgcolor: 'rgba(0,0,0,0)',
+          radialaxis: { gridcolor: '#334155', linecolor: '#334155', tickfont: { size: 10 } },
+          angularaxis: { gridcolor: '#334155', linecolor: '#334155' },
+        },
+        legend: { font: { size: 10 }, x: 0.85, y: 0.95 },
+        margin: { t: 40, b: 40, l: 60, r: 60 },
+      }, plotConfig);
+    })();
+
+    // ---- FRAMEWORKS TAB ----
+    (function() {
+      const tbody = document.querySelector('#frameworkTable tbody');
+      const sorted = [...frameworkData].sort((a, b) => b.Root_SR - a.Root_SR);
+      const medals = ['&#x1F947;', '&#x1F948;', '&#x1F949;', '4.'];
+      const bestScore = Math.max(...sorted.map(d => d.Root_Score));
+      const bestSR = Math.max(...sorted.map(d => d.Root_SR));
+      const bestEfficiency = Math.max(...sorted.map(d => d.Score_per_Cost));
+
+      tbody.innerHTML = sorted.map((d, i) => `<tr>
+        <td><span class="rank-medal">${medals[i]}</span> ${d.harness}</td>
+        <td class="${d.Root_Score === bestScore ? 'highlight-best' : ''}">${d.Root_Score.toFixed(2)}</td>
+        <td>${d.Leaf_SR.toFixed(1)}%</td>
+        <td class="${d.Root_SR === bestSR ? 'highlight-best' : ''}">${d.Root_SR.toFixed(1)}%</td>
+        <td>${d.Total_Time_min.toFixed(0)}</td>
+        <td>$${d.Total_Cost_USD}</td>
+        <td class="${d.Score_per_Cost === bestEfficiency ? 'highlight-best' : ''}">${d.Score_per_Cost.toFixed(3)}</td>
+      </tr>`).join('');
+    })();
+
+    // Framework scatter (cost vs score)
+    (function() {
+      Plotly.newPlot('frameworkScatter', [{
+        x: frameworkData.map(d => d.Total_Cost_USD),
+        y: frameworkData.map(d => d.Root_SR),
+        mode: 'markers+text',
+        text: frameworkData.map(d => d.framework),
+        textposition: 'top center',
+        textfont: { size: 11, color: '#f1f5f9' },
+        marker: {
+          size: frameworkData.map(d => Math.max(d.Root_Score * 8, 20)),
+          color: [SLATE, TEAL, CORAL, '#8b5cf6'],
+          line: { width: 2, color: '#f1f5f9' },
+        },
+        hovertemplate: '%{text}<br>Cost: $%{x}<br>Root SR: %{y:.1f}%<extra></extra>',
+      }], {
+        ...plotLayout,
+        xaxis: { ...plotLayout.xaxis, title: 'Total Cost ($)' },
+        yaxis: { ...plotLayout.yaxis, title: 'Root SR (%)' },
+        margin: { t: 20, b: 50, l: 60, r: 20 },
+      }, plotConfig);
+    })();
+
+    // Framework bar comparison
+    (function() {
+      const sorted = [...frameworkData].sort((a, b) => b.Root_SR - a.Root_SR);
+      Plotly.newPlot('frameworkBar', [
+        {
+          x: sorted.map(d => d.framework),
+          y: sorted.map(d => d.Root_SR),
+          name: 'Root SR (%)',
+          type: 'bar',
+          marker: { color: TEAL, cornerradius: 4 },
+        },
+        {
+          x: sorted.map(d => d.framework),
+          y: sorted.map(d => d.Leaf_SR),
+          name: 'Leaf SR (%)',
+          type: 'bar',
+          marker: { color: CORAL, cornerradius: 4 },
+        },
+      ], {
+        ...plotLayout,
+        barmode: 'group',
+        legend: { x: 0.6, y: 0.95, font: { size: 11 } },
+        margin: { t: 20, b: 40, l: 50, r: 20 },
+      }, plotConfig);
+    })();
+
+    // Resize charts when tab changes
+    document.querySelectorAll('a[data-bs-toggle="pill"]').forEach(tab => {
+      tab.addEventListener('shown.bs.tab', () => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    });
+  </script>
+</body>
+</html>
